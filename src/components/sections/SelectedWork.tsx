@@ -11,7 +11,7 @@ const PROJECTS = [
     marquee: "DECENTRALIZED VOTING",
     tags: ["Blockchain", "Solidity", "Web3"],
     image: "/projects/Blockchain.png",
-    link: "#",
+    link: "https://blockchain-voting-frontend-eta.vercel.app/",
     gradient: "linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)",
   },
   {
@@ -19,7 +19,7 @@ const PROJECTS = [
     marquee: "SMART ATTENDANCE",
     tags: ["React Native", "Computer Vision", "QR"],
     image: "/projects/SmartAttendance.png",
-    link: "#",
+    link: "https://teacher-website-pi.vercel.app/login",
     gradient: "linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 50%, #1f1f1f 100%)",
   },
   {
@@ -39,22 +39,26 @@ function Marquee({ text, reverse = false }: { text: string; reverse?: boolean })
   useEffect(() => {
     if (!trackRef.current) return;
     const el = trackRef.current;
-    const dir = reverse ? "+" : "-";
-    gsap.to(el, {
-      x: `${dir}=50%`,
-      duration: 20,
-      ease: "none",
-      repeat: -1,
-      modifiers: {
-        x: gsap.utils.unitize((x: number) => {
-          const w = el.scrollWidth / 2;
-          return (parseFloat(String(x)) % w) + "px";
-        }),
-      },
-    });
+    // Each "block" is one set of repeated text. We shift by exactly one block
+    // width so the loop is seamless.
+    const singleBlockWidth = el.scrollWidth / 2;
+    const dir = reverse ? 1 : -1;
+
+    gsap.fromTo(
+      el,
+      { x: 0 },
+      {
+        x: dir * singleBlockWidth,
+        duration: 60,
+        ease: "none",
+        repeat: -1,
+      }
+    );
   }, [reverse]);
 
-  const repeated = `${text}\u00A0\u00A0\u00A0\u00A0${text}\u00A0\u00A0\u00A0\u00A0${text}\u00A0\u00A0\u00A0\u00A0${text}\u00A0\u00A0\u00A0\u00A0`;
+  // Repeat text enough times to fill width; we render two identical blocks
+  // so shifting by one block width creates a seamless loop.
+  const block = `${text}\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${text}\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${text}\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0`;
 
   return (
     <div
@@ -64,14 +68,16 @@ function Marquee({ text, reverse = false }: { text: string; reverse?: boolean })
         width: "100%",
         position: "absolute",
         top: "50%",
-        left: "0",
+        left: 0,
         transform: "translateY(-50%)",
         pointerEvents: "none",
         zIndex: 0,
+        display: "flex",
+        justifyContent: "center",
         maskImage:
-          "linear-gradient(to right, transparent 0%, white 15%, white 85%, transparent 100%)",
+          "linear-gradient(to right, transparent 0%, white 10%, white 90%, transparent 100%)",
         WebkitMaskImage:
-          "linear-gradient(to right, transparent 0%, white 15%, white 85%, transparent 100%)",
+          "linear-gradient(to right, transparent 0%, white 10%, white 90%, transparent 100%)",
       }}
     >
       <div
@@ -84,12 +90,12 @@ function Marquee({ text, reverse = false }: { text: string; reverse?: boolean })
           fontWeight: 900,
           letterSpacing: "-0.04em",
           color: "var(--color-text)",
-          opacity: 0.15,
+          opacity: 0.08,
           lineHeight: 1,
           userSelect: "none",
         }}
       >
-        {repeated}{repeated}
+        {block}{block}
       </div>
     </div>
   );
@@ -207,6 +213,8 @@ function ProjectCard({
             {project.link ? (
               <a
                 href={project.link}
+                target="_blank"
+                rel="noopener noreferrer"
                 style={{ display: "block" }}
                 data-cursor="pointer"
               >
@@ -313,6 +321,7 @@ export default function SelectedWork() {
           marginBottom: "2rem",
           paddingLeft: "clamp(1.5rem, 6vw, 10rem)",
           paddingRight: "clamp(1.5rem, 6vw, 10rem)",
+          textAlign: "center",
         }}
       >
         <h2
@@ -416,7 +425,7 @@ function MockupFrame({
             src={image}
             alt={title}
             fill
-            style={{ objectFit: "cover", objectPosition: "top" }}
+            style={{ objectFit: "cover", objectPosition: "center top" }}
             sizes="(max-width: 768px) 100vw, 950px"
             priority
           />

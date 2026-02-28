@@ -32,6 +32,11 @@ export default function Preloader({ onComplete }: PreloaderProps) {
     el.textContent = "";
     const timeouts: ReturnType<typeof setTimeout>[] = [];
 
+    // Start preloading the navigation image immediately
+    const navImg = new window.Image();
+    navImg.src = "/navigation.jpg";
+    const navImgReady = navImg.decode().catch(() => {});
+
     // Phase 1: Type out name character by character
     let i = 0;
     const typeNext = () => {
@@ -40,8 +45,12 @@ export default function Preloader({ onComplete }: PreloaderProps) {
         i++;
         timeouts.push(setTimeout(typeNext, 70 + Math.random() * 40));
       } else {
-        // Phase 2: Hold for a moment, then exit
-        timeouts.push(setTimeout(exitAnimation, 800));
+        // Phase 2: Hold for a moment, then exit (only after nav image is ready)
+        timeouts.push(
+          setTimeout(() => {
+            navImgReady.then(() => exitAnimation());
+          }, 800)
+        );
       }
     };
 

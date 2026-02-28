@@ -131,7 +131,7 @@ export default function Footer() {
             color: "var(--color-text-muted)",
           }}
         >
-          © N.S. — 2026
+          © Nirav Surati. — 2026
         </div>
 
         <div className="flex gap-8">

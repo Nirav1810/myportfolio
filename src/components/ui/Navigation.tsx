@@ -2,6 +2,7 @@
 
 import { useRef, useState, useCallback } from "react";
 import { gsap } from "gsap";
+import { useLenis } from "../providers/LenisProvider";
 
 const NAV_LINKS = [
   { label: "Home", href: "#hero" },
@@ -12,9 +13,17 @@ const NAV_LINKS = [
 ];
 
 export default function Navigation() {
+  // Get the Lenis instance from context and keep a ref always in sync.
+  // The ref lets handleLinkClick read the latest instance without
+  // being a useCallback dependency (avoids stale closures).
+  const lenis = useLenis();
+  const lenisRef = useRef(lenis);
+  lenisRef.current = lenis;
+
   const [isOpen, setIsOpen] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLDivElement>(null);
+  const imageMaskRef = useRef<HTMLDivElement>(null);
   const dividerRef = useRef<HTMLDivElement>(null);
   const innerDividerRef = useRef<HTMLDivElement>(null);
   const linksRef = useRef<HTMLDivElement>(null);
@@ -22,6 +31,7 @@ export default function Navigation() {
   const footerRef = useRef<HTMLDivElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const isAnimating = useRef(false);
+  const currentTl = useRef<gsap.core.Timeline | null>(null);
 
   /* ─── Open ─── */
   const openMenu = useCallback(() => {
@@ -34,11 +44,17 @@ export default function Navigation() {
       defaults: { ease: "power4.inOut" },
       onComplete: () => {
         isAnimating.current = false;
+        currentTl.current = null;
       },
     });
+    currentTl.current = tl;
 
-    // Show the nav layer
-    tl.set(navRef.current, { visibility: "visible", pointerEvents: "auto" });
+    // Enable the nav layer
+    tl.set(navRef.current, { pointerEvents: "auto" });
+    // Disable clicks on page-wrapper so they pass through to the nav
+    if (pageWrapper) {
+      tl.set(pageWrapper, { pointerEvents: "none" });
+    }
 
     // Swap menu → close button
     tl.to(menuBtnRef.current, { opacity: 0, duration: 0.3, ease: "power2.in" }, 0);
@@ -64,12 +80,11 @@ export default function Navigation() {
       );
     }
 
-    // Image reveals via clip-path (from bottom up)
-    if (imageRef.current) {
-      tl.fromTo(
-        imageRef.current,
-        { clipPath: "inset(100% 0 0 0)" },
-        { clipPath: "inset(0 0 0 0)", duration: 1.1, ease: "power4.inOut" },
+    // Image reveals by sliding mask up
+    if (imageMaskRef.current) {
+      tl.to(
+        imageMaskRef.current,
+        { yPercent: -100, duration: 1.1, ease: "power4.inOut" },
         0.1
       );
     }
@@ -123,8 +138,12 @@ export default function Navigation() {
   }, []);
 
   /* ─── Close ─── */
-  const closeMenu = useCallback(() => {
-    if (isAnimating.current) return;
+  const closeMenu = useCallback((onDone?: () => void) => {
+    // If an open animation is still running, kill it so we can close immediately
+    if (currentTl.current) {
+      currentTl.current.kill();
+      currentTl.current = null;
+    }
     isAnimating.current = true;
 
     const pageWrapper = document.getElementById("page-wrapper");
@@ -132,13 +151,15 @@ export default function Navigation() {
       defaults: { ease: "power4.inOut" },
       onComplete: () => {
         isAnimating.current = false;
+        currentTl.current = null;
         setIsOpen(false);
         if (navRef.current) {
-          navRef.current.style.visibility = "hidden";
           navRef.current.style.pointerEvents = "none";
         }
+        onDone?.();
       },
     });
+    currentTl.current = tl;
 
     // Links fade out upward
     if (linksRef.current) {
@@ -152,11 +173,11 @@ export default function Navigation() {
       });
     }
 
-    // Image clips out downward
-    if (imageRef.current) {
+    // Image mask slides back down
+    if (imageMaskRef.current) {
       tl.to(
-        imageRef.current,
-        { clipPath: "inset(100% 0 0 0)", duration: 0.9, ease: "power4.inOut" },
+        imageMaskRef.current,
+        { yPercent: 0, duration: 0.9, ease: "power4.inOut" },
         0
       );
     }
@@ -183,6 +204,7 @@ export default function Navigation() {
             gsap.set(pageWrapper, { clearProps: "all" });
             pageWrapper.style.position = "relative";
             pageWrapper.style.zIndex = "10";
+            pageWrapper.style.pointerEvents = "auto";
             pageWrapper.style.transformOrigin = "100% 0%";
             pageWrapper.style.backgroundColor = "var(--color-bg)";
             pageWrapper.style.overflow = "hidden";
@@ -205,13 +227,16 @@ export default function Navigation() {
   /* ─── Link click ─── */
   const handleLinkClick = useCallback(
     (href: string) => {
-      closeMenu();
-      setTimeout(() => {
-        const target = document.querySelector(href);
-        if (target) {
+      closeMenu(() => {
+        const lenis = lenisRef.current;
+        const target = document.querySelector(href) as HTMLElement | null;
+
+        if (lenis && target) {
+          lenis.scrollTo(target, { offset: 0, duration: 1.2, force: true });
+        } else if (target) {
           target.scrollIntoView({ behavior: "smooth" });
         }
-      }, 900);
+      });
     },
     [closeMenu]
   );
@@ -273,7 +298,6 @@ export default function Navigation() {
           right: 0,
           bottom: 0,
           zIndex: 5,
-          visibility: "hidden",
           pointerEvents: "none",
           backgroundColor: "#151515",
           overflow: "hidden",
@@ -292,7 +316,7 @@ export default function Navigation() {
           {/* Close button — absolute top-left */}
           <button
             ref={closeRef}
-            onClick={closeMenu}
+            onClick={() => closeMenu()}
             data-cursor="pointer"
             style={{
               position: "absolute",
@@ -395,7 +419,6 @@ export default function Navigation() {
               bottom: 0,
               height: "55%",
               overflow: "hidden",
-              clipPath: "inset(100% 0 0 0)",
               zIndex: 1,
             }}
           >
@@ -403,6 +426,9 @@ export default function Navigation() {
             <img
               src="/navigation.jpg"
               alt=""
+              loading="eager"
+              fetchPriority="high"
+              decoding="sync"
               style={{
                 width: "100%",
                 height: "100%",
@@ -422,6 +448,17 @@ export default function Navigation() {
                 background:
                   "linear-gradient(to bottom, #151515 0%, transparent 40%)",
                 pointerEvents: "none",
+              }}
+            />
+            {/* Solid mask — covers image, slides up to reveal */}
+            <div
+              ref={imageMaskRef}
+              style={{
+                position: "absolute",
+                inset: 0,
+                backgroundColor: "#151515",
+                willChange: "transform",
+                zIndex: 2,
               }}
             />
           </div>
@@ -542,15 +579,18 @@ export default function Navigation() {
         />
       </div>
 
-      {/* ── Clickable backdrop on the tilted page to close ── */}
+      {/* ── Clickable backdrop on the right half to close ── */}
       {isOpen && (
         <div
-          onClick={closeMenu}
+          onClick={() => closeMenu()}
           data-cursor="pointer"
           style={{
             position: "fixed",
-            inset: 0,
-            zIndex: 9,
+            top: 0,
+            right: 0,
+            bottom: 0,
+            width: "50%",
+            zIndex: 11,
             cursor: "none",
           }}
         />
